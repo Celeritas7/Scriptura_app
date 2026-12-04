@@ -29,10 +29,10 @@
   --fw-bold:     700; /* @kind font */
 
   /* --- UI type scale (rem) --- */
-  --fs-hint:    0.75rem;  /* answer labels, captions */
-  --fs-micro:   0.8rem;   /* tab sub-labels, pills */
-  --fs-small:   0.85rem;  /* section labels, settings */
-  --fs-body:    0.95rem;  /* default UI text, buttons */
+  --fs-hint:    0.875rem; /* answer labels, captions */
+  --fs-micro:   0.875rem; /* tab sub-labels, pills */
+  --fs-small:   0.9375rem;/* section labels, settings */
+  --fs-body:    1rem;     /* default UI text, buttons */
   --fs-base:    1rem;     /* roman readings, subtitle base */
   --fs-lg:      1.2rem;   /* card names, start button */
   --fs-title:   1.5rem;   /* page title */

@@ -14,8 +14,8 @@
 
   /* --- Text --- */
   --text-primary:   #f0f0f5; /* headings, body on dark */
-  --text-secondary: #8888aa; /* labels, supporting copy */
-  --text-muted:     #555566; /* hints, disabled */
+  --text-secondary: #b0b0c7; /* readable labels and supporting copy */
+  --text-muted:     #9696ae; /* hints remain readable on dark surfaces */
   --text-on-accent: #ffffff; /* text sitting on an accent fill */
 
   /* --- Borders --- */

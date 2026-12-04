@@ -1,6 +1,6 @@
 // StrokeGlyph — an animated "watch it form" reveal of a character on a light
 // card. Without true stroke-path data we use a top-to-bottom wipe with a
-// travelling pen, which conveys general writing direction and is replayable.
+// travelling reveal line. This illustrates the character, not stroke order.
 function StrokeGlyph({ char, size = 220, accent = 'var(--accent-practice)', auto = true, font = 'var(--font-burmese)' }) {
   const [play, setPlay] = React.useState(0);     // bump to replay
   const [revealed, setRevealed] = React.useState(!auto);
@@ -14,7 +14,7 @@ function StrokeGlyph({ char, size = 220, accent = 'var(--accent-practice)', auto
   const dur = 1700;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 'var(--space-4)' }}>
-      <div style={{ position: 'relative', width: size, height: size, background: 'var(--canvas-bg)',
+      <div style={{ position: 'relative', width: size, maxWidth: '100%', aspectRatio: '1 / 1', background: 'var(--canvas-bg)',
                     borderRadius: 'var(--radius-xl)', boxShadow: 'var(--shadow-inset)', overflow: 'hidden' }}>
         {/* faint full glyph as a target ghost */}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -32,9 +32,10 @@ function StrokeGlyph({ char, size = 220, accent = 'var(--accent-practice)', auto
       <button type="button" onClick={() => setPlay((p) => p + 1)}
         style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 1.1rem',
                  background: 'var(--bg-secondary)', border: '1px solid var(--border-color)', color: 'var(--text-primary)',
-                 borderRadius: 'var(--radius-pill)', fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-small)', cursor: 'pointer' }}>
-        <window.Icon name="review" size={15} /> Replay
+                 minHeight: 44, borderRadius: 'var(--radius-pill)', fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-small)', cursor: 'pointer' }}>
+        <window.Icon name="review" size={15} /> Replay character preview
       </button>
+      <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', textAlign: 'center' }}>Shape preview · stroke order is not shown</span>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// ReviewSession — flip each card, self-grade Again / Good.
+// ReviewSession — flip each card, then report whether you remembered it.
 //   mode="review"  (default) the spaced-repetition queue: the grade moves the
 //                  character through its Leitner box.
 //   mode="practice" free flashcards over every character: nothing is written
@@ -17,9 +17,22 @@ function ReviewSession({ queue, onExit, onComplete, xpPerCard = 5, langId, allCh
   const [autoPlay, setAutoPlayState] = React.useState(() => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { return false; } });
   const setAutoPlay = (v) => { setAutoPlayState(v); try { localStorage.setItem(AUTO_KEY, v ? '1' : '0'); } catch (e) {} };
   const c = queue[i];
+  const [audioAvailable, setAudioAvailable] = React.useState(false);
+  React.useEffect(() => {
+    const speech = window.ScripturaSpeech;
+    if (!speech || !c) { setAudioAvailable(false); return; }
+    const update = () => setAudioAvailable(!!speech.has(langId, c.char));
+    update();
+    return speech.subscribe(update);
+  }, [langId, c && c.char]);
   const rec = (!practice && SRS && langId && c && c._i != null) ? SRS.rec(langId, c._i) : null;
+  const grading = React.useRef(false);
+  React.useEffect(() => { grading.current = false; }, [i]);
+  React.useEffect(() => () => { if (window.ScripturaSpeech) window.ScripturaSpeech.stop(); }, []);
 
   const grade = (ok) => {
+    if (grading.current || !flipped || done) return;
+    grading.current = true;
     if (!practice && SRS && langId && c && c._i != null) SRS.grade(langId, c._i, ok);
     setTally((t) => ({ good: t.good + (ok ? 1 : 0), again: t.again + (ok ? 0 : 1) }));
     setFlipped(false);
@@ -29,11 +42,13 @@ function ReviewSession({ queue, onExit, onComplete, xpPerCard = 5, langId, allCh
 
   if (queue.length === 0) {
     const next = SRS && langId ? SRS.nextDue(langId, (allChars || []).length) : null;
+    const summary = SRS && langId ? SRS.summary(langId, (allChars || []).length) : null;
+    const firstVisit = !summary || summary.learning + summary.mastered === 0;
     // immersive screen (no app bar / nav) — the empty state must carry its own way out
     return (
-      <EmptyState icon="check" accent="var(--accent-quiz)" title="Nothing due right now"
-        body={`Everything you've learned is scheduled for later.${next ? ` Next cards are back ${next}.` : ''}${onGo ? ' Flashcards let you drill any letter in the meantime without changing the schedule.' : ''}`}
-        action={onGo ? { label: 'Practise with flashcards', icon: 'cards', accent: 'quiz', onClick: () => onGo({ screen: 'flashcards' }) }
+      <EmptyState icon={firstVisit ? 'map' : 'check'} accent="var(--accent-quiz)" title={firstVisit ? 'Your review list is empty' : 'You’re caught up'}
+        body={firstVisit ? 'Complete your first lesson to add characters to scheduled review. Free flashcards are also available in Practice.' : `Nothing is due now.${next ? ` Your next review is ${next}.` : ''} Free flashcards let you practise without changing the schedule.`}
+        action={onGo ? { label: firstVisit ? 'Start your first lesson' : 'Practise with flashcards', icon: firstVisit ? 'map' : 'cards', accent: 'quiz', onClick: () => onGo({ screen: firstVisit ? 'path' : 'flashcards' }) }
                      : { label: 'Back to dashboard', accent: 'quiz', onClick: onExit }}
         secondary={onGo ? { label: 'Back to dashboard', icon: 'home', onClick: onExit } : undefined} />
     );
@@ -47,11 +62,11 @@ function ReviewSession({ queue, onExit, onComplete, xpPerCard = 5, langId, allCh
     );
     return (
       <EmptyState icon="award" accent="var(--accent-quiz)" title={practice ? 'Flashcards complete' : 'Review complete'}
-        body={practice ? 'Practice only — your review schedule is unchanged.' : 'Good cards move to a later box; Again cards come back today.'}
+        body={practice ? 'Practice only — your review schedule is unchanged.' : 'Your answers update when these characters return. Progress shows what to practise next.'}
         action={{ label: 'Done', accent: 'quiz', onClick: () => onComplete(xp) }}>
         <div style={{ display: 'flex', gap: 'var(--space-7)', justifyContent: 'center', marginTop: 'var(--space-4)' }}>
-          <Stat n={tally.good} label="good" color="var(--success)" />
-          <Stat n={tally.again} label="again" color="var(--error)" />
+          <Stat n={tally.good} label="remembered" color="var(--success)" />
+          <Stat n={tally.again} label="needs practice" color="var(--error)" />
           {!practice && <Stat n={`+${xp}`} label="XP" color="var(--accent-indic)" />}
         </div>
       </EmptyState>
@@ -95,11 +110,11 @@ function ReviewSession({ queue, onExit, onComplete, xpPerCard = 5, langId, allCh
           <Button variant="secondary" icon={<Icon name="review" size={16} />} onClick={() => setFlipped(true)}>Flip to check</Button>
         ) : (
           <div style={{ display: 'flex', gap: 'var(--space-5)', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center' }}>
-            <Button accent="danger" variant="secondary" icon={<Icon name="review" size={16} />} onClick={() => grade(false)}>Again</Button>
-            <Button accent="practice" icon={<Icon name="check" size={16} />} onClick={() => grade(true)}>{practice ? 'Good' : `Good · +${xpPerCard}`}</Button>
+            <Button accent="danger" variant="secondary" icon={<Icon name="review" size={16} />} onClick={() => grade(false)}>Needs practice</Button>
+            <Button accent="practice" icon={<Icon name="check" size={16} />} onClick={() => grade(true)}>{practice ? 'I remembered it' : `I remembered it · +${xpPerCard}`}</Button>
           </div>
         )}
-        {Toggle && <Toggle checked={autoPlay} onChange={setAutoPlay} label="Play sound on flip" />}
+        {Toggle && audioAvailable && <Toggle checked={autoPlay} onChange={setAutoPlay} label="Play sound on flip" />}
       </Card>
     </div>
   );
