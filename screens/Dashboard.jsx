@@ -1,7 +1,7 @@
 // Dashboard — the home screen. Left: what to do next (active unit, its actual
 // glyphs, today's numbers, practice tools). Right: every script you're learning,
 // grouped by writing-system family, with per-script progress.
-function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, theme, lang, languageList, themes, currentLang, onPick, learnedCounts }) {
+function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, theme, lang, languageList, themes, currentLang, onPick, learnedCounts, storageScope = 'guest' }) {
   const { Card, Button } = window.ScripturaDesignSystem_72b484;
   const Icon = window.Icon;
   const D = window.ScripturaData;
@@ -9,6 +9,7 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
   const learnedCount = learned.size;
   const activeUnit = units.find((u) => u.id === activeUnitId) || units[0];
   const activeLearned = activeUnit.chars.filter((c) => learned.has(c.char)).length;
+  const hasResume = !!(window.ScripturaLessonResume && window.ScripturaLessonResume.read(storageScope, lang.id, activeUnit));
   const T = theme || { color: 'var(--accent-practice)', color2: 'var(--accent-practice-deep)', greeting: '', hello: '', emblem: '👋', motif: '', blurb: '' };
 
   const groups = React.useMemo(() => {
@@ -29,7 +30,7 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
     const n = l.id === currentLang ? learnedCount : ((learnedCounts || {})[l.id] || 0);
     const on = l.id === currentLang;
     return (
-      <button type="button" onClick={() => onPick(l.id)} title={l.name}
+      <button type="button" onClick={() => onPick(l.id)} title={l.name} aria-pressed={on}
         style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', padding: '10px 12px', textAlign: 'left', cursor: 'pointer',
                  borderRadius: 'var(--radius-lg)', border: `1px solid ${on ? lt.color : 'var(--border-color)'}`,
                  background: on ? `color-mix(in oklab, ${lt.color} 14%, var(--bg-card))` : 'var(--bg-card)',
@@ -57,18 +58,6 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
     );
   };
 
-  const [pickerOpen, setPickerOpen] = React.useState(false);
-  React.useEffect(() => {
-    if (!pickerOpen) return;
-    const onKey = (e) => { if (e.key === 'Escape') setPickerOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [pickerOpen]);
-  const pick = (id) => { setPickerOpen(false); onPick(id); };
-  const groupOf = (l) => l.group || '';
-  const countFor = (id) => id === currentLang ? learnedCount : ((learnedCounts || {})[id] || 0);
-  const totalFor = (id) => { const L = (D.languages || {})[id]; return L ? L.allChars.length : 0; };
-
   const Tool = ({ icon, label, desc, badge, onClick }) => (
     <button type="button" onClick={onClick}
       style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', padding: '14px 16px', cursor: 'pointer', textAlign: 'left', minWidth: 0,
@@ -79,8 +68,7 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 'var(--fs-small)' }}>{label}
           {badge > 0 && <span style={{ fontSize: 'var(--fs-hint)', padding: '0 7px', borderRadius: 'var(--radius-pill)', background: 'var(--error)', color: '#fff' }}>{badge}</span>}</span>
-        <span style={{ display: 'block', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', marginTop: 1,
-                       whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{desc}</span>
+        <span style={{ display: 'block', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', marginTop: 3, lineHeight: 1.4 }}>{desc}</span>
       </span>
     </button>
   );
@@ -117,7 +105,7 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
             </div>
             <Label>Up next</Label>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 'var(--fs-display)', fontWeight: 700, lineHeight: 1.05 }}>{activeUnit.title}</span>
+              <h1 style={{ margin: 0, fontSize: 'clamp(2rem, 6vw, 2.8rem)', fontWeight: 700, lineHeight: 1.1 }}>{activeUnit.title}</h1>
               <span style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{activeUnit.subtitle} · {activeLearned}/{activeUnit.chars.length}</span>
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -130,7 +118,7 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
                                          color: got ? '#fff' : 'var(--text-primary)',
                                          border: `1px solid ${got ? 'transparent' : 'var(--border-color)'}` }}>
                     {c.char}
-                    <span style={{ position: 'absolute', bottom: 4, fontSize: 11, fontFamily: 'var(--font-ui)',
+                    <span style={{ position: 'absolute', bottom: 4, fontSize: '.75rem', fontFamily: 'var(--font-ui)',
                                    color: got ? 'rgba(255,255,255,.92)' : 'var(--text-secondary)' }}>{c.roman}</span>
                   </span>
                 );
@@ -141,8 +129,8 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
               <Button onClick={() => onGo({ screen: 'lesson', unitId: activeUnit.id })} icon={<Icon name="arrow" size={16} />}
-                style={{ background: `linear-gradient(135deg, ${T.color}, ${T.color2})`, color: '#fff' }}>Continue lesson</Button>
-              <span style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)' }}>{learnedCount} of {total} characters learned</span>
+                style={{ background: `linear-gradient(135deg, ${T.color}, ${T.color2})`, color: '#fff' }}>{hasResume ? 'Resume lesson' : 'Start lesson'}</Button>
+              <span style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)' }}>{learnedCount} of {total} characters studied</span>
             </div>
           </div>
         </Card>
@@ -181,20 +169,19 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
           <Label style={{ display: 'block', marginBottom: 'var(--space-3)' }}>Practice</Label>
           <div className="dash-tools">
             <Tool icon="review" label="Review" badge={dueCount}
-              desc={dueCount > 0 ? `${dueCount} cards due` : 'All caught up'} onClick={() => onGo({ screen: 'review' })} />
-            <Tool icon="pen" label="Practice sheet" desc="Write every character by hand" onClick={() => onGo({ screen: 'sheet' })} />
-            {lang.vowels
-              ? <Tool icon="build" label="Word builder" desc="Consonant + vowel sign" onClick={() => onGo({ screen: 'build' })} />
-              : <Tool icon="cards" label="Flashcards" desc="Flip & recall every character" onClick={() => onGo({ screen: 'flashcards' })} />}
-            <Tool icon="map" label="Lesson path" desc={`${units.length} unit groups`} onClick={() => onGo({ screen: 'path' })} />
+              desc={dueCount > 0 ? `${dueCount} cards due` : learnedCount ? 'No cards due right now' : 'Start a lesson to build your review queue'} onClick={() => onGo({ screen: 'review' })} />
+            <Tool icon="pen" label="Handwriting" desc="Trace or write characters from memory" onClick={() => onGo({ screen: 'sheet' })} />
+            <Tool icon="target" label="KG writing tests" desc="Type and build words to test your recall" onClick={() => onGo({ screen: 'writing' })} />
+            <Tool icon="map" label="KG word library" desc="Browse words and choose what to practise" onClick={() => onGo({ screen: 'words' })} />
           </div>
+          <Button variant="secondary" onClick={() => onGo({ screen: 'practice' })} style={{ marginTop: 'var(--space-4)' }} icon={<Icon name="arrow" size={16} />}>All practice options</Button>
         </div>
       </div>
 
       {/* ---- scripts ---- */}
       <div className="dash-rail" style={{ minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
-          <Label>Your scripts</Label>
+          <Label>All scripts</Label>
           <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>{(languageList || []).length}</span>
         </div>
         <div className="dash-scripts">
@@ -213,76 +200,6 @@ function Dashboard({ profile, units, learned, activeUnitId, dueCount, onGo, them
       </div>
     </div>
 
-    {/* ---- phone / tablet: docked language bar + grouped picker sheet (≤900px, CSS-gated) ---- */}
-    <div className="dash-dock">
-      <button type="button" onClick={() => setPickerOpen(true)} aria-haspopup="dialog" aria-expanded={pickerOpen}
-        style={{ display: 'flex', alignItems: 'center', gap: 11, width: '100%', minHeight: 58, padding: '8px 14px 8px 9px', cursor: 'pointer',
-                 borderRadius: 16, color: 'var(--text-primary)', fontFamily: 'var(--font-ui)', textAlign: 'left',
-                 border: `1px solid color-mix(in oklab, ${T.color} 55%, transparent)`,
-                 background: `linear-gradient(135deg, color-mix(in oklab, ${T.color} 30%, var(--bg-card)), color-mix(in oklab, ${T.color2} 18%, var(--bg-card)))`,
-                 boxShadow: 'var(--shadow-lg, 0 8px 24px rgba(0,0,0,.35))' }}>
-        <span style={{ position: 'relative', width: 40, height: 40, borderRadius: 11, flexShrink: 0, display: 'grid', placeItems: 'center',
-                       background: `linear-gradient(135deg, ${T.color}, ${T.color2})`, color: '#fff', fontFamily: lang.font, fontSize: '1.3rem', lineHeight: 1 }}>
-          {T.motif || lang.native.slice(0, 1)}
-          {T.emblem && <span style={{ position: 'absolute', right: -6, bottom: -6, width: 21, height: 21, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                                      fontSize: 12, lineHeight: 1, background: 'var(--bg-card)', border: '1px solid var(--border-color)' }}>{T.emblem}</span>}
-        </span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: 'var(--fs-body)', fontWeight: 700 }}>{lang.name}</span>
-          <span style={{ display: 'block', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>{groupOf(lang)} · {learnedCount}/{total} learned · tap to switch</span>
-        </span>
-        <span style={{ width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: '.85rem', fontWeight: 700, color: '#fff',
-                       background: `linear-gradient(135deg, ${T.color}, ${T.color2})`, flexShrink: 0 }}><Icon name="chevron" size={16} style={{ transform: 'rotate(-90deg)' }} /></span>
-      </button>
-    </div>
-
-    {pickerOpen && (
-      <div className="dash-dock-sheet" role="dialog" aria-label="Choose a script">
-        <div onClick={() => setPickerOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(4,4,8,0.66)' }} />
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 201, maxHeight: '82vh', display: 'flex', flexDirection: 'column',
-                      background: 'var(--bg-primary)', borderTop: '1px solid var(--border-color)', borderRadius: '22px 22px 0 0',
-                      paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          <span style={{ width: 38, height: 4, borderRadius: 2, background: 'var(--border-color)', margin: '9px auto 4px', flexShrink: 0 }} />
-          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '6px 18px 10px', flexShrink: 0 }}>
-            <b style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>Your scripts</b>
-            <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>{(languageList || []).length} · grouped by family</span>
-          </div>
-          <div style={{ overflowY: 'auto', padding: '0 14px 18px' }}>
-            {groups.map(([grp, items]) => (
-                <div key={grp}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '12px 4px 7px', position: 'sticky', top: 0, background: 'var(--bg-primary)' }}>
-                    <Label>{grp}</Label>
-                    <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{items.length}</span>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                    {items.map((l) => {
-                      const lt = (themes && themes[l.id]) || { color: 'var(--accent-indic)', color2: 'var(--accent-indic-deep)', motif: '' };
-                      const p = { learned: countFor(l.id), total: totalFor(l.id) };
-                      const on = l.id === currentLang;
-                      return (
-                        <button key={l.id} type="button" onClick={() => pick(l.id)} aria-pressed={on}
-                          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, minHeight: 60, cursor: 'pointer', textAlign: 'left', borderRadius: 14,
-                                   border: `1px solid ${on ? lt.color : 'var(--border-color)'}`, color: 'var(--text-primary)', fontFamily: 'var(--font-ui)',
-                                   background: on ? `color-mix(in oklab, ${lt.color} 15%, var(--bg-card))` : 'var(--bg-card)' }}>
-                          <span style={{ width: 36, height: 36, borderRadius: 10, flexShrink: 0, display: 'grid', placeItems: 'center', color: '#fff',
-                                         background: `linear-gradient(135deg, ${lt.color}, ${lt.color2})`, fontFamily: l.font, fontSize: '1.2rem', lineHeight: 1 }}>{lt.motif || l.native.slice(0, 1)}</span>
-                          <span style={{ flex: 1, minWidth: 0 }}>
-                            <span style={{ display: 'block', fontSize: 'var(--fs-small)', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name}</span>
-                            <span style={{ fontSize: 10, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{p.learned}/{p.total}</span>
-                            <span style={{ display: 'block', height: 4, marginTop: 6, borderRadius: 2, background: 'var(--bg-secondary)', overflow: 'hidden' }}>
-                              <span style={{ display: 'block', height: '100%', borderRadius: 2, background: lt.color, width: `${Math.max(2, p.total ? (p.learned / p.total) * 100 : 0)}%` }} />
-                            </span>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    )}
     </>
   );
 }

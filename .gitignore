@@ -8,3 +8,7 @@ Temp/
 # OS / editor cruft
 .DS_Store
 Thumbs.db
+
+# Local verification artifacts
+node_modules/
+test-results/

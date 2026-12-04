@@ -31,7 +31,7 @@ function LessonNode({ unit, learned, total, status, onClick }) {
         </div>
         <div style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', fontFamily: unit.font || 'var(--font-burmese)' }}>{unit.subtitle}</div>
         <div style={{ marginTop: 6, fontSize: 'var(--fs-micro)', color: locked ? 'var(--text-muted)' : accent, fontWeight: 600 }}>
-          {locked ? 'Locked' : done ? 'Complete' : `${learned} / ${total} learned · ${pct}%`}
+          {locked ? 'Locked' : done ? 'Studied' : `${learned} / ${total} studied · ${pct}%`}
         </div>
       </div>
       {!locked && (

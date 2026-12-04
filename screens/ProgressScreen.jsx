@@ -40,6 +40,10 @@ function ProgressScreen({ lang, theme, cloudStatus, onCloud, onGo, user, onSignI
 
   let off = 0;
   const blocks = lang.units.map((u) => { const s = off; off += u.chars.length; return { u, s }; });
+  const practise = (index) => {
+    const block = blocks.find(({ u, s }) => index >= s && index < s + u.chars.length);
+    if (block && onGo) onGo({ screen: 'lesson', unitId: block.u.id, characterIndex: index - block.s });
+  };
 
   const Legend = ({ k, label }) => (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>
@@ -59,9 +63,9 @@ function ProgressScreen({ lang, theme, cloudStatus, onCloud, onGo, user, onSignI
       <Card style={{ backgroundImage: `radial-gradient(ellipse at 100% 0%, ${T.color}1f 0%, transparent 60%)` }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 'var(--space-4)' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-lg)', fontWeight: 700 }}>
+            <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-h2)', fontWeight: 700, margin: 0 }}>
               <Icon name="chart" size={20} style={{ color: T.color }} /> {lang.name} progress
-            </div>
+            </h1>
             <div style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', marginTop: 2 }}>
               {counts.mastered} of {total} mastered
               {counts.due > 0 ? ` · ${counts.due} due for review now` : nextDue ? ` · next review ${nextDue}` : ''}
@@ -83,60 +87,6 @@ function ProgressScreen({ lang, theme, cloudStatus, onCloud, onGo, user, onSignI
         )}
       </Card>
 
-      {rated === 0 && (
-        <EmptyState compact icon="chart" accent={T.color} title="No results yet"
-          body="Rate letters on the Practice Sheet — tap Check, or set each cell's chip — then Save results. Lessons and reviews count too."
-          action={onGo ? { label: 'Open practice sheet', icon: 'pen', onClick: () => onGo({ screen: 'sheet' }) } : undefined} />
-      )}
-
-      {/* heatmap grouped by unit */}
-      {blocks.map(({ u, s }) => (
-        <Card key={u.id} style={{ padding: 'var(--space-5)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: 'var(--space-4)' }}>
-            <span style={{ width: 10, height: 10, borderRadius: 3, background: `var(--accent-${u.accent})` }} />
-            <span style={{ fontWeight: 700, fontSize: 'var(--fs-small)' }}>{u.title}</span>
-            <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', fontFamily: u.font }}>{u.subtitle}</span>
-            <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-              {u.chars.filter((_, i) => stateOf(s + i) === 'mastered').length}/{u.chars.length}
-            </span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(64px, 1fr))', gap: 'var(--space-3)' }}>
-            {u.chars.map((c, i) => {
-              const st = stateOf(s + i), [bg, bc] = tones[st], b = (recs[s + i] && recs[s + i].b) || 0;
-              return (
-                <div key={i} title={`${c.roman} · ${st}${b ? ` · box ${b}` : ''}${dueOf(s + i) ? ' · due now' : ''}`}
-                  style={{ position: 'relative', aspectRatio: '1', background: bg, border: `2px solid ${bc}`, borderRadius: 'var(--radius-md)',
-                           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  {dueOf(s + i) && <span aria-label="due now" style={{ position: 'absolute', top: 5, right: 5, width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-quiz)' }} />}
-                  <span style={{ fontFamily: lang.font, fontSize: '1.6rem', lineHeight: 1, color: 'var(--text-primary)' }}>{c.char}</span>
-                  <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', marginTop: 2 }}>{c.roman}</span>
-                  {b > 0 && <Pips b={b} />}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      ))}
-
-      {/* focus next */}
-      {focus.length > 0 && (
-        <Card>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, marginBottom: 'var(--space-4)' }}>
-            <Icon name="target" size={18} style={{ color: 'var(--warning, #f59e0b)' }} /> Focus next
-            <span style={{ fontWeight: 400, fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>still learning · weakest first</span>
-          </div>
-          <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
-            {focus.map(({ c, i }) => (
-              <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.4rem 0.8rem',
-                            borderRadius: 'var(--radius-pill)', background: tones.learning[0], border: `1px solid ${tones.learning[1]}` }}>
-                <span style={{ fontFamily: lang.font, fontSize: '1.2rem' }}>{c.char}</span>
-                <span style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)' }}>{c.roman}</span>
-              </span>
-            ))}
-          </div>
-        </Card>
-      )}
-
       {/* account + cloud sync */}
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-4)', flexWrap: 'wrap' }}>
@@ -147,22 +97,22 @@ function ProgressScreen({ lang, theme, cloudStatus, onCloud, onGo, user, onSignI
               {user ? (user.email || '?').slice(0, 1).toUpperCase() : <Icon name="user" size={20} />}
             </span>
             <div style={{ minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}><Icon name="cloud" size={18} /> {user ? 'Synced to your account' : 'Saved on this device'}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}><Icon name="cloud" size={18} /> {user ? 'Account connected' : 'Saved on this device'}</div>
               <div style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user ? (cloudStatus === 'error' ? `${user.email} · last sync failed — try Pull latest` : user.email)
+                {user ? (cloudStatus === 'error' ? `${user.email} · refresh failed. Please try again.` : user.email)
                       : 'Sign in to keep your progress across devices.'}
               </div>
             </div>
           </div>
           <span style={{ fontSize: 'var(--fs-hint)', fontWeight: 700, padding: '0.3rem 0.8rem', borderRadius: 'var(--radius-pill)',
-                         color: '#fff', background: user ? (cloudStatus === 'error' ? 'var(--error)' : 'var(--success)') : 'var(--text-muted)' }}>
-            {user ? (cloudStatus === 'error' ? 'ERROR' : 'SYNCED') : 'DEVICE ONLY'}
+                         color: 'var(--text-primary)', background: 'var(--bg-secondary)', border: '1px solid var(--border-color)' }}>
+            {user ? (cloudStatus === 'error' ? 'Refresh failed' : cloudStatus === 'loading' ? 'Refreshing…' : cloudStatus === 'on' ? 'Last refresh complete' : 'Account connected') : 'On this device'}
           </span>
         </div>
         <div style={{ marginTop: 'var(--space-4)', display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
           {user ? (
             <React.Fragment>
-              <Button accent="quiz" icon={<Icon name="download" size={16} />} onClick={() => onCloud && onCloud('pull', lang.id)}>Pull latest</Button>
+              <Button accent="quiz" disabled={cloudStatus === 'loading'} icon={<Icon name="download" size={16} />} onClick={() => onCloud && onCloud('pull', lang.id)}>{cloudStatus === 'loading' ? 'Refreshing…' : 'Refresh progress'}</Button>
               <Button variant="secondary" icon={<Icon name="logout" size={16} />} onClick={onSignOut}>Sign out</Button>
             </React.Fragment>
           ) : (
@@ -170,6 +120,62 @@ function ProgressScreen({ lang, theme, cloudStatus, onCloud, onGo, user, onSignI
           )}
         </div>
       </Card>
+
+      {rated === 0 && (
+        <EmptyState compact icon="chart" accent={T.color} title="No results yet"
+          body="Start a lesson to learn your first characters. Your practice and review results will appear here."
+          action={onGo ? { label: 'Start first lesson', icon: 'arrow', onClick: () => onGo({ screen: 'lesson', unitId: lang.units[0].id }) } : undefined} />
+      )}
+
+      {/* focus next */}
+      {focus.length > 0 && (
+        <Card>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, fontWeight: 700, marginBottom: 'var(--space-4)' }}>
+            <Icon name="target" size={18} style={{ color: 'var(--warning, #f59e0b)' }} /> Focus next
+            <span style={{ fontWeight: 400, fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>Choose a character to practise</span>
+          </div>
+          <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
+            {focus.slice(0, 12).map(({ c, i }) => (
+              <button type="button" key={i} onClick={() => practise(i)} aria-label={`Practise ${c.roman}`} style={{ display: 'inline-flex', minHeight: 44, cursor: 'pointer', fontFamily: 'var(--font-ui)', color: 'var(--text-primary)', alignItems: 'center', gap: '0.45rem', padding: '0.4rem 0.8rem',
+                            borderRadius: 'var(--radius-pill)', background: tones.learning[0], border: `1px solid ${tones.learning[1]}` }}>
+                <span style={{ fontFamily: lang.font, fontSize: '1.2rem' }}>{c.char}</span>
+                <span style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)' }}>{c.roman}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* heatmap grouped by unit */}
+      {blocks.map(({ u, s }) => (
+        <Card key={u.id} style={{ padding: 'var(--space-5)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: 'var(--space-4)' }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: `var(--accent-${u.accent})` }} />
+            <span style={{ fontWeight: 700, fontSize: 'var(--fs-small)' }}>{u.title}</span>
+            <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', fontFamily: u.font }}>{u.subtitle}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
+              {u.chars.filter((_, i) => stateOf(s + i) === 'mastered').length}/{u.chars.length}
+            </span>
+          </div>
+          <p style={{ margin: '0 0 12px', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)' }}>Choose a character to practise it.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 'var(--space-3)' }}>
+            {u.chars.map((c, i) => {
+              const st = stateOf(s + i), [bg, bc] = tones[st], b = (recs[s + i] && recs[s + i].b) || 0;
+              return (
+                <button type="button" key={i} onClick={() => practise(s + i)} aria-label={`Practise ${c.roman}, ${st}${dueOf(s + i) ? ', due now' : ''}`} title={`${c.roman} · ${st}${b ? ` · box ${b}` : ''}${dueOf(s + i) ? ' · due now' : ''}`}
+                  style={{ position: 'relative', minHeight: 86, padding: '10px 4px', cursor: 'pointer', fontFamily: 'var(--font-ui)', background: bg, border: `2px solid ${bc}`, borderRadius: 'var(--radius-md)',
+                           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                  {dueOf(s + i) && <span aria-label="due now" style={{ position: 'absolute', top: 5, right: 5, width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-quiz)' }} />}
+                  <span style={{ fontFamily: lang.font, fontSize: '1.6rem', lineHeight: 1, color: 'var(--text-primary)' }}>{c.char}</span>
+                  <span style={{ fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', marginTop: 2 }}>{c.roman}</span>
+                  {b > 0 && <Pips b={b} />}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+      ))}
+
     </div>
   );
 }

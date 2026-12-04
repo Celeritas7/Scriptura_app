@@ -26,11 +26,11 @@ function LessonPath({ units, learned, activeUnitId, onGo, langName, theme }) {
         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-lg)', fontWeight: 700 }}>
             <Icon name={allDone ? 'award' : 'map'} size={20} style={{ color: T.color }} />
-            {allDone ? `Every ${langName} unit learned` : `${langName} path`}
+            {allDone ? `Every ${langName} unit studied` : `${langName} lessons`}
           </div>
           <div style={{ fontSize: 'var(--fs-small)', color: 'var(--text-secondary)', marginTop: 2 }}>
             {allDone ? 'Nothing new to unlock — keep it fresh with review and the practice sheet.'
-                     : `${learnedCount} of ${total} learned · ${units.length} units`}
+                     : `${learnedCount} of ${total} studied · ${units.length} units`}
           </div>
         </div>
         {allDone && (

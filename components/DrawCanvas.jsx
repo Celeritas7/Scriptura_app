@@ -14,14 +14,29 @@ function dcAccept(e) {
 }
 const dcMayDot = (e) => e.pointerType === 'pen' || !e.pointerType || e.pointerType === 'mouse';
 
-function DrawCanvas({ guide, guideFont, showGuide = true, stroke = 8, size = 360, accent = 'var(--accent-quiz)' }) {
+function DrawCanvas({ guide, guideFont, showGuide = true, stroke = 8, size = 360, accent = 'var(--accent-quiz)', onInkChange, initialStrokes, label = 'Handwriting area' }) {
   const canvasRef = React.useRef(null);
+  const [displaySize, setDisplaySize] = React.useState(size);
   const ctxRef = React.useRef(null);
   const drawing = React.useRef(false);
   const activeId = React.useRef(null); // pointer that owns the in-flight stroke
-  const strokes = React.useRef([]);
+  const strokes = React.useRef(null);
+  if (!strokes.current) {
+    strokes.current = Array.isArray(initialStrokes) ? initialStrokes.slice(0, 300).filter((s) => s && typeof s === 'object').map((s) => ({
+      w: Number(s.w) || stroke * 1.6,
+      pts: (Array.isArray(s.pts) ? s.pts : []).slice(0, 5000).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map((p) => ({ x: p.x, y: p.y, w: Number(p.w) || stroke * 1.6 })),
+      dot: !!s.dot, drawnUpTo: 0, dotDrawn: false,
+    })).filter((s) => s.pts.length) : [];
+  }
+  const changeRef = React.useRef(onInkChange); changeRef.current = onInkChange;
   const cur = React.useRef(null);
   const raf = React.useRef(0);
+  const notifyInk = () => {
+    if (changeRef.current) changeRef.current({
+      hasInk: strokes.current.some((s) => s.pts.length > 1 || (s.dot && s.pts.length === 1)),
+      strokes: strokes.current.map((s) => ({ w: s.w, dot: s.dot, pts: s.pts.map((p) => ({ x: p.x, y: p.y, w: p.w })) })),
+    });
+  };
 
   const getCtx = () => {
     if (!ctxRef.current && canvasRef.current) {
@@ -61,8 +76,18 @@ function DrawCanvas({ guide, guideFont, showGuide = true, stroke = 8, size = 360
   };
   const schedule = () => { if (!raf.current) raf.current = requestAnimationFrame(flush); };
 
-  React.useEffect(() => { redraw(); }, [redraw]);
+  React.useEffect(() => { redraw(); notifyInk(); }, [redraw]);
   React.useEffect(() => () => { if (raf.current) cancelAnimationFrame(raf.current); }, []);
+  React.useEffect(() => {
+    const el = canvasRef.current && canvasRef.current.parentElement;
+    if (!el) return;
+    const fit = () => setDisplaySize(el.getBoundingClientRect().width || size);
+    fit();
+    const observer = window.ResizeObserver ? new ResizeObserver(fit) : null;
+    if (observer) observer.observe(el);
+    window.addEventListener('resize', fit);
+    return () => { if (observer) observer.disconnect(); window.removeEventListener('resize', fit); };
+  }, [size]);
 
   const pos = (e) => {
     const cv = canvasRef.current;
@@ -99,6 +124,7 @@ function DrawCanvas({ guide, guideFont, showGuide = true, stroke = 8, size = 360
     try { canvasRef.current.releasePointerCapture(e.pointerId); } catch (err) {}
     const ctx = getCtx();
     if (ctx && cur.current) paint(ctx, cur.current);
+    notifyInk();
   };
 
   // One finger (or Pencil) draws; two fingers scroll the page. touch-action
@@ -108,7 +134,8 @@ function DrawCanvas({ guide, guideFont, showGuide = true, stroke = 8, size = 360
     const cv = canvasRef.current; if (!cv) return;
     const onTS = (e) => {
       if (e.touches.length > 1 && drawing.current) {
-        drawing.current = false; activeId.current = null; strokes.current.pop(); redraw(); // drop partial stroke, let the scroll happen
+        drawing.current = false; activeId.current = null; cur.current = null;
+        strokes.current.pop(); redraw(); notifyInk(); // drop partial stroke, let the scroll happen
       }
     };
     const onTM = (e) => { if (e.touches.length === 1 && drawing.current) e.preventDefault(); };
@@ -119,25 +146,25 @@ function DrawCanvas({ guide, guideFont, showGuide = true, stroke = 8, size = 360
 
   React.useEffect(() => {
     const node = canvasRef.current;
-    node.__clear = () => { strokes.current = []; redraw(); };
-    node.__undo = () => { strokes.current.pop(); redraw(); };
+    node.__clear = () => { strokes.current = []; cur.current = null; drawing.current = false; activeId.current = null; redraw(); notifyInk(); };
+    node.__undo = () => { strokes.current.pop(); cur.current = null; drawing.current = false; activeId.current = null; redraw(); notifyInk(); };
     // read-only stroke log for trace scoring (points are in CANVAS pixel space,
     // so a scorer must measure against node.width/height, not the CSS box)
     node.__getStrokes = () => strokes.current;
   }, [redraw]);
 
   return (
-    <div style={{ position: 'relative', width: size, height: size, maxWidth: '100%',
+    <div style={{ position: 'relative', width: size, aspectRatio: '1 / 1', maxWidth: '100%',
                   margin: '0 auto', background: 'var(--canvas-bg)', borderRadius: 'var(--radius-xl)',
                   overflow: 'hidden', boxShadow: 'var(--shadow-inset)' }}>
       {showGuide && guide && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
-                      justifyContent: 'center', fontSize: size * 0.62, fontFamily: guideFont,
+                      justifyContent: 'center', fontSize: displaySize * 0.62, fontFamily: guideFont,
                       color: 'rgba(120,120,140,0.18)', pointerEvents: 'none', userSelect: 'none' }}>
           {guide}
         </div>
       )}
-      <canvas
+      <canvas aria-label={label}
         ref={canvasRef} width={size} height={size}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%',
                  cursor: 'crosshair', touchAction: 'pan-x pan-y pinch-zoom', userSelect: 'none', WebkitUserSelect: 'none' }}

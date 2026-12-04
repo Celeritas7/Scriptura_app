@@ -103,10 +103,10 @@ function LoginScreen({ onSkip, cloudReady = true }) {
         </div>
 
         <button type="button" onClick={onSkip}
-          style={{ alignSelf: 'center', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)',
-                   fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-small)', padding: '0.75rem 1rem', minHeight: 44, textAlign: 'center' }}>
-          <span style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>Continue without an account</span>
-          <span style={{ display: 'block', fontSize: 'var(--fs-hint)', color: 'var(--text-muted)', marginTop: 2 }}>Progress stays on this device only</span>
+          style={{ width: '100%', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', cursor: 'pointer', color: 'var(--text-primary)',
+                   fontFamily: 'var(--font-ui)', fontSize: 'var(--fs-small)', padding: '1rem', minHeight: 48, textAlign: 'center' }}>
+          <span style={{ fontWeight: 600 }}>Continue without an account</span>
+          <span style={{ display: 'block', fontSize: 'var(--fs-hint)', color: 'var(--text-secondary)', marginTop: 4 }}>Character practice is saved on this device</span>
         </button>
       </div>
     </div>
