@@ -219,12 +219,17 @@ function SheetCell({ idx, item, font, showGhost, status, attempt, savedAttempt, 
   };
   const end = (e) => {
     if (!drawing.current || e.pointerId !== activeId.current) return; // palm lifting mid-glyph
-    setFb(null);
-    if (onInk) onInk(idx);
     drawing.current = false; activeId.current = null;
     try { canvasRef.current.releasePointerCapture(e.pointerId); } catch (err) {}
+    // finish the visible stroke before any bookkeeping
     const ctx = getCtx(); const s = strokes.current[strokes.current.length - 1];
     if (ctx && s) paint(ctx, s);
+    setFb(null);
+    // Re-render the sheet only when this cell's controls change: its first ink
+    // (the tools appear) or new ink on a saved attempt (it becomes checkable).
+    // Every other stroke stays on this canvas, so writing never waits on React.
+    const inked = window.ScripturaSheetSession.hasInk(strokes.current);
+    if (onInk) onInk(idx, false, inked !== renderedInk.current || !!savedAttempt);
   };
 
   // one finger draws, two fingers scroll (see DrawCanvas.jsx for rationale)
@@ -279,6 +284,11 @@ function SheetCell({ idx, item, font, showGhost, status, attempt, savedAttempt, 
   const state = attempt || 'new';
   const attemptLabel = state === 'mastered' ? 'Correct' : state === 'learning' ? 'Try again' : 'Not checked';
   const hasInk = window.ScripturaSheetSession.hasInk(strokes.current);
+  const renderedInk = React.useRef(hasInk); renderedInk.current = hasInk;
+  // A blank cell shows only the sound to write; its tools appear once there is
+  // ink (or a result to show), so the sheet reads as a clean worksheet.
+  const showTools = hasInk || !!fb;
+  const showAttempt = hasInk || state !== 'new';
   const bg = state === 'mastered' ? 'color-mix(in oklab, var(--cell-complete) 45%, #fff)'
            : state === 'learning' ? 'color-mix(in oklab, var(--cell-incorrect) 40%, #fff)'
            : 'var(--cell-empty)';
@@ -294,7 +304,7 @@ function SheetCell({ idx, item, font, showGhost, status, attempt, savedAttempt, 
                     fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'lowercase',
                     color: '#23232f', fontFamily: 'var(--font-ui)' }}>
         <span aria-hidden="true" style={{ width: 3, height: '0.85em', borderRadius: 2, background: accent, flexShrink: 0 }} />
-        <span>{item.roman}<span style={{ display: 'block', marginTop: 4, fontSize: 10, fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}>{st.label}</span></span>
+        <span title={`Review status: ${st.label}`}>{item.roman}</span>
       </div>
       {showGhost && (
         <div className="sheet-ghost" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -319,7 +329,7 @@ function SheetCell({ idx, item, font, showGhost, status, attempt, savedAttempt, 
             <div style={{ fontSize: 10, color: '#3a3a48', lineHeight: 1.3, textWrap: 'pretty' }}>{fb.hint}</div>
           </div>
         )}
-        <div className="sheet-tools" style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>
+        {showTools && <div className="sheet-tools" style={{ display: 'flex', alignItems: 'center', gap: 8, pointerEvents: 'auto' }}>
           <button type="button" onClick={clear} title="Clear handwriting and this attempt" aria-label={`Clear ${item.roman} handwriting and attempt`} className="sheet-clear" disabled={frozen}
             style={{ borderRadius: 6, cursor: 'pointer', background: 'rgba(255,255,255,0.92)', border: '1px solid #c9c9d6',
                      color: '#3a3a48', fontSize: 13, lineHeight: 1, display: 'grid', placeItems: 'center' }}>↺</button>
@@ -328,17 +338,17 @@ function SheetCell({ idx, item, font, showGhost, status, attempt, savedAttempt, 
                      color: '#23232f', fontSize: 11, fontWeight: 700, fontFamily: 'var(--font-ui)',
                      display: 'grid', placeItems: 'center', opacity: !hasInk || savedAttempt ? 0.5 : 1 }}>Check</button>
           {savedAttempt && <span style={{ fontSize: 10, color: '#3a3a48' }}>Saved</span>}
-        </div>
+        </div>}
       </div>
       {/* These are the current attempt's labels, not long-term mastery. */}
-      <button type="button" onClick={(e) => { e.stopPropagation(); onCycle(idx); }} title={savedAttempt ? 'This attempt has already been saved' : `${attemptLabel} — tap to set this attempt's result`} aria-label={`${item.roman} attempt: ${attemptLabel}`} disabled={savedAttempt || frozen}
+      {showAttempt && <button type="button" onClick={(e) => { e.stopPropagation(); onCycle(idx); }} title={savedAttempt ? 'This attempt has already been saved' : `${attemptLabel} — tap to set this attempt's result`} aria-label={`${item.roman} attempt: ${attemptLabel}`} disabled={savedAttempt || frozen}
         className="sheet-attempt"
         style={{ position: 'absolute', top: 6, right: 6, zIndex: 4, borderRadius: 6, cursor: 'pointer',
                  display: 'grid', placeItems: 'center', minHeight: 32, padding: '4px 6px', fontSize: 10, fontWeight: 700, fontFamily: 'var(--font-ui)',
                  border: '1px solid #b9b9c6', color: '#23232f',
                  background: state === 'mastered' ? '#d1fae5' : state === 'learning' ? '#ffedd5' : 'rgba(255,255,255,0.9)' }}>
         {attemptLabel}
-      </button>
+      </button>}
     </div>
   );
 }
@@ -399,14 +409,22 @@ function PracticeSheet({ lang, theme, onSaved }) {
   React.useEffect(() => () => clearTimeout(armTimer.current), []);
 
   // Save at the end of each stroke. There is no delayed write to lose when the
-  // learner switches screens immediately after writing.
-  const persistInk = () => {
-    const out = {};
+  // learner switches screens immediately after writing. Each cell's JSON is
+  // cached, so a stroke re-encodes only its own cell: re-encoding a full sheet
+  // on every pen lift was most of the main-thread time between strokes. The
+  // stored value is byte-for-byte what JSON.stringify of the whole map gives.
+  const inkJson = React.useRef({});
+  const persistInk = (changedIdx) => {
+    const cache = inkJson.current, parts = [];
+    if (changedIdx == null) inkJson.current = {};
+    else delete cache[changedIdx];
     Object.keys(inkStore.current).forEach((idx) => {
       const strokes = inkStore.current[idx];
-      if (strokes && strokes.length) out[idx] = strokes.map((s) => s.pts);
+      if (!strokes || !strokes.length) { delete inkJson.current[idx]; return; }
+      if (inkJson.current[idx] == null) inkJson.current[idx] = JSON.stringify(strokes.map((s) => s.pts));
+      parts.push(JSON.stringify(String(idx)) + ':' + inkJson.current[idx]);
     });
-    return writeObject(inkKey, out);
+    return Session.writeRaw(inkKey, parts.length ? '{' + parts.join(',') + '}' : null);
   };
   const updateMarks = (next) => {
     marksRef.current = next;
@@ -419,13 +437,17 @@ function PracticeSheet({ lang, theme, onSaved }) {
     if (!state || state === 'new') delete next[idx]; else next[idx] = state;
     setSaved(updateMarks(next) ? '' : 'storage-error');
   };
-  const onInk = (idx, cleared) => {
+  // visibleChange: the cell's controls differ after this stroke (see SheetCell).
+  // A plain extra stroke changes nothing the sheet shows, so it skips the
+  // re-render; a cleared cell or one with a result always refreshes.
+  const onInk = (idx, cleared, visibleChange = true) => {
     delete scores.current[idx];
     if (cleared) { delete savedInk.current[idx]; writeObject(savedInkKey, savedInk.current); }
-    setMark(idx, null);
+    if (marksRef.current[idx]) setMark(idx, null);
     setCheckSum(null);
-    setInkVersion((v) => v + 1);
-    if (!persistInk()) setSaved('storage-error');
+    if (cleared || visibleChange) setInkVersion((v) => v + 1);
+    // a later successful write clears an earlier storage warning (no re-render otherwise)
+    if (!persistInk(idx)) setSaved('storage-error'); else setSaved((v) => (v === 'storage-error' ? '' : v));
   };
   const cycle = (idx) => {
     if (pendingSave.current || savedAttempt(idx)) return;
@@ -470,6 +492,7 @@ function PracticeSheet({ lang, theme, onSaved }) {
     if (SRS) SRS.migrateFrom(lang.id, window.ProgressStore.load(lang.id));
     setSrsRev((r) => r + 1);
     const fresh = loadInk(inkKey);
+    inkJson.current = {}; // the cached encodings belonged to the previous script
     Object.keys(inkStore.current).forEach((idx) => { inkStore.current[idx].length = 0; });
     Object.keys(fresh).forEach((idx) => {
       if (!inkStore.current[idx]) inkStore.current[idx] = [];

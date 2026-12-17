@@ -69,11 +69,9 @@
   .sheet-focus-row .sheet-cell, .sheet-focus-row .sheet-blank { min-height: 180px; }
   .sheet-cell { transition: box-shadow .15s var(--ease); }
   .sheet-cell:hover { box-shadow: inset 0 0 0 2px rgba(0,0,0,0.10); }
-  /* Cell tools. Clear is destructive and hides until hover on precise pointers;
-     Check is the affordance the header tells users to tap, so it is always
-     visible. On touch both are always shown at a 44px target. */
-  .sheet-clear { width: 26px; height: 26px; opacity: 0; transition: opacity .15s var(--ease); }
-  .sheet-cell:hover .sheet-clear { opacity: 1; }
+  /* Cell tools (clear, Check) render only once the cell has ink — see SheetCell
+     — so a blank sheet shows just the sounds. On touch they get a 44px target. */
+  .sheet-clear { width: 26px; height: 26px; }
   .sheet-check { height: 26px; padding: 0 10px; }
   .sheet-mastery { min-width: 26px; height: 26px; padding: 0 6px; font-size: 12px; }
   @media (pointer: coarse) {
