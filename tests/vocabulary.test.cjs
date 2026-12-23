@@ -128,3 +128,35 @@ test('duplicate IDs are not rendered or practised twice and an empty authorized 
   assert.equal((await harness({rows:[sample(1),sample(1)]}).reader.load('burmese')).words.length,1);
   assert.equal((await harness({rows:[]}).reader.load('burmese')).status,'empty');
 });
+
+const sentenceRow = (id, overrides={}) => ({ id:String(id), language_code:'my', group_name:'Greetings',
+  native_text:'မင်္ဂလာပါ ခင်ဗျာ။', english_text:'Hello.', sort_order:id, ...overrides });
+
+test('reads KG sentences read-only with the same session, account match and exact paging', async () => {
+  const rows = [...Array.from({length:230},(_,i)=>sentenceRow('s'+i)), sentenceRow('blank',{native_text:'  '}),
+    sentenceRow('no-meaning',{english_text:''}), sentenceRow('other-language',{language_code:'th'}), sentenceRow('s1')];
+  const {reader,queries}=harness({ rows, rowCap:100 });
+  const result=await reader.loadSentences('burmese');
+  assert.equal(result.status,'ready'); assert.equal(result.sentences.length,230);
+  assert.deepEqual(result.groups,['Greetings']); assert.equal(result.ownerScope,'kg:kg-a|scriptura:app-a');
+  assert.deepEqual(Object.keys(result.sentences[0]).sort(),['group','id','kind','languageCode','meaning','native','source','sourceId']);
+  const pages=queries.filter(q=>q.table==='kg_chart_sentences');
+  assert.equal(pages.length,3);
+  for(const q of pages) {
+    assert.deepEqual(q.filters,[['language_code','my']]); assert.equal(q.config.count,'exact');
+    assert.ok(!q.fields.includes('*')); assert.ok(!/upsert|insert|update|delete/.test(q.fields));
+  }
+});
+
+test('sentence reads fail closed for missing sessions, mismatched accounts, denial and unsupported scripts', async () => {
+  for(const options of [{noSession:true},{appEmail:'other@example.test'}]) {
+    const {reader,queries}=harness(options); const result=await reader.loadSentences('burmese');
+    assert.ok(['auth-required','account-mismatch'].includes(result.status)); assert.deepEqual(result.sentences,[]); assert.equal(queries.length,0);
+  }
+  const denied=await harness({ error:{ code:'42501' } }).reader.loadSentences('burmese');
+  assert.equal(denied.status,'access-denied'); assert.deepEqual(denied.sentences,[]);
+  assert.equal((await harness({ denied:true }).reader.loadSentences('burmese')).status,'access-denied');
+  assert.equal((await harness({ inactive:true }).reader.loadSentences('burmese')).status,'unsupported');
+  assert.equal((await harness().reader.loadSentences('hindi')).status,'unsupported');
+  assert.equal((await harness({ rows:[] }).reader.loadSentences('burmese')).status,'empty');
+});
