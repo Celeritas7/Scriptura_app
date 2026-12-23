@@ -35,7 +35,10 @@ const stubSDK=`
           if(table==='kg_chart_languages')data=[{code:filters.code,name_english:filters.code==='my'?'Burmese':'Japanese',is_active:true}];
           if(table==='kg_chart_vocabulary')data=Array.from({length:30},(_,i)=>({id:'fixture-'+i,english_text:'Sample word '+(i+1),image_filename:'emoji:🍎',
             topic:{id:i%2?'food':'fruits',is_hidden:false,icon:'🍎'},translations:[{language_code:filters['translations.language_code'],native_text:filters['translations.language_code']==='ja'?'りんご':['က','ခ','ဂ'][i%3],devanagari:'क',pronunciation:{}}]}));
-          const count=data.length;if(table==='kg_chart_vocabulary')data=data.slice(first,last+1);
+          if(table==='kg_chart_sentences')data=filters.language_code==='my'?[
+            {id:'sentence-1',language_code:'my',group_name:'Greetings',native_text:'ကျွန်တော် ကျောင်းသွားတယ်။',english_text:'I go to school.',sort_order:1},
+            {id:'sentence-2',language_code:'my',group_name:'Greetings',native_text:'မင်္ဂလာပါ ခင်ဗျာ။',english_text:'Hello.',sort_order:2}]:[];
+          const count=data.length;if(table==='kg_chart_vocabulary'||table==='kg_chart_sentences')data=data.slice(first,last+1);
           return Promise.resolve({data,count,error:null}).then(resolve,reject);
         }};return q;
     }};
@@ -97,6 +100,15 @@ async function main(){
     await page.getByRole('button',{name:'Practise these words',exact:true}).click();
     await page.getByRole('heading',{name:/writing tests/i}).waitFor();
     assert.equal(await page.locator('header.cc-bar').count(),0);
+    // Sentence mode reads KG sentences through the same read-only session.
+    await page.getByRole('button',{name:/^Sentence Put the words/}).click();
+    await page.getByRole('heading',{name:'Which sentences'}).waitFor();
+    await page.getByText('2 sentences available',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'Start sentence test',exact:true}).click();
+    await page.locator('.writing-pool .writing-tile').first().waitFor();
+    await page.getByRole('button',{name:'Back to setup',exact:true}).click();
+    await page.getByRole('button',{name:/^Type Spell the word/}).click();
+    assert.deepEqual(await page.evaluate(()=>window.__writes),[]);
     await page.getByRole('button',{name:'Back to practice',exact:true}).click();
     await page.setViewportSize({width:390,height:844});
     await overflow();

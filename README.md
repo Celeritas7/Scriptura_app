@@ -7,11 +7,15 @@ Double-click `run-scriptura.bat` (serves this folder at http://localhost:5144/),
 
 ## Word practice
 
-Open **Practice → KG word library** to browse the words your KG Chart account can read. Search by meaning, native spelling or pronunciation, filter by topic, and choose **Practise these words**. **Practice → KG writing tests** opens typed spelling, shuffled word tiles, and timed typing directly.
+Open **Practice → KG word library** to browse the words your KG Chart account can read. Search by meaning, native spelling or pronunciation, filter by topic, and choose **Practise these words**. **Practice → KG writing tests** has four tests: **Type** (typed spelling), **Tiles** (build the word), **Sentence** (build the sentence) and **Timed** (timed typing).
+
+- **Tiles** can use the correct pieces only or add 2–6 extra tiles, split the word into characters or syllables, and either check at the end or mark each tile (a wrong tap is shown, not placed, and counts like a hint).
+- **Sentence** shows a KG sentence's meaning and its words as shuffled tiles. Tap a tile to place it and tap it again to take it back. Answers are checked by the joined text.
+- Test settings are remembered on this device.
 
 Word data is read live from KG Chart's existing Supabase project. Sign in to KG Chart with an approved account in the same browser, then return and reload the word library. The deployed GitHub Pages apps share an origin, so Scriptura can reuse KG's existing session. Localhost and isolated previews do not share that session and will correctly show the sign-in/access state. Signed-in Scriptura and KG accounts must match.
 
-New word-test results are **saved on this device only**. They are separated by KG account, Scriptura account (or guest), and language. They do not modify KG Chart's results or Scriptura's character review schedule. Use **Download results** if browser storage is unavailable; the screen also offers retry. See [KG writing integration](docs/KG_WRITING.md) for the source behavior, data model, and validation limits.
+New word- and sentence-test results are **saved on this device only**. They are separated by KG account, Scriptura account (or guest), and language. They do not modify KG Chart's results or Scriptura's character review schedule. Use **Download results** if browser storage is unavailable; the screen also offers retry. See [KG writing integration](docs/KG_WRITING.md) for the source behavior, data model, and validation limits.
 
 ## Verification
 
