@@ -109,3 +109,122 @@ test('unreadable results are retained with a visible failure; today filtering do
   assert.deepEqual(W.todayHistory(history.records, '2026-12-04T03:00:00.000Z').map(r => r.id), ['today']);
   assert.equal(store.length, 3);
 });
+
+// ---- Build the word: syllables, tile options, per-tile marking -------------
+const D = (() => { global.window = global; require('../data/data.js'); const data = global.ScripturaData; delete global.window; return data; })();
+const SYLLABLE_CASES = {
+  burmese: [['မြန်မာ', ['မြန်', 'မာ']], ['ကျောင်း', ['ကျောင်း']], ['မန့်', ['မန့်']], ['သတ္တဝါ', ['သ', 'တ္တ', 'ဝါ']]],
+  hindi: [['नमस्ते', ['न', 'म', 'स्ते']], ['क्षत्रिय', ['क्ष', 'त्रि', 'य']], ['हिंदी', ['हिं', 'दी']]],
+  telugu: [['తెలుగు', ['తె', 'లు', 'గు']], ['కృష్ణ', ['కృ', 'ష్ణ']]],
+  sinhala: [['ලංකාව', ['ලං', 'කා', 'ව']], ['ශ්\u200Dරී', ['ශ්\u200Dරී']], ['ශ්රී', ['ශ්', 'රී']]],
+  tamil: [['தமிழ்', ['த', 'மி', 'ழ்']], ['பள்ளி', ['ப', 'ள்', 'ளி']]],
+  hiragana: [['きょう', ['きょ', 'う']], ['がっこう', ['がっ', 'こ', 'う']]],
+  katakana: [['コーヒー', ['コー', 'ヒー']], ['ジュース', ['ジュー', 'ス']]],
+  korean: [['학교', ['학', '교']]],
+  chinese: [['学校', ['学', '校']]],
+  thai: [['ไม้', ['ไม้']], ['น้ำ', ['น้ำ']], ['ภาษาไทย', ['ภา', 'ษา', 'ไท', 'ย']], ['เรียน', ['เรี', 'ย', 'น']]],
+  kannada: [['ಕನ್ನಡ', ['ಕ', 'ನ್ನ', 'ಡ']], ['ಮನೆ', ['ಮ', 'ನೆ']]],
+};
+
+test('every script in data.js has syllable cases, and syllables always rebuild the exact word', () => {
+  for (const id of Object.keys(D.languages)) {
+    assert.ok(SYLLABLE_CASES[id], 'missing syllable cases for ' + id);
+    for (const [word, expected] of SYLLABLE_CASES[id]) {
+      const parts = W.syllables(word, id);
+      assert.deepEqual(parts, expected, id + ' ' + word);
+      assert.equal(parts.join(''), word.normalize('NFC'));
+    }
+  }
+});
+
+test('syllables keep marks with their base where characters split them', () => {
+  assert.deepEqual(W.graphemes('ကျောင်း').length > 1, true);
+  assert.deepEqual(W.graphemes('ಕನ್ನಡ'), ['ಕ', 'ನ್', 'ನ', 'ಡ']);
+  assert.deepEqual(W.units('ಕನ್ನಡ', 'kannada', 'chars'), W.graphemes('ಕನ್ನಡ'));
+  assert.deepEqual(W.units('ಕನ್ನಡ', 'kannada', 'syllables'), ['ಕ', 'ನ್ನ', 'ಡ']);
+  // Spaces and punctuation stay separate; a mark never joins a space.
+  assert.deepEqual(W.syllables('မြန် မာ။', 'burmese'), ['မြန်', ' ', 'မာ', '။']);
+  assert.deepEqual(W.syllables('っき', 'hiragana'), ['っ', 'き']);
+  // No rule: graphemes. Korean and Chinese characters are already syllables.
+  assert.equal(W.hasSyllableRule('korean'), false);
+  assert.deepEqual(W.syllables('Ελλάδα', 'greek'), W.graphemes('Ελλάδα'));
+});
+
+test('tile options: exact pieces, 2 to 6 extras, syllable decks, and no deck that already reads correctly', () => {
+  const word = { native: 'ကျောင်းသား' }, pool = [word, { native: 'ပန်းသီး' }, { native: 'မြန်မာ' }, { native: 'ကား' }, { native: 'ရေနွေး' }];
+  const exact = W.makeTiles(word, pool, 'burmese', 0, undefined, 'syllables');
+  assert.deepEqual(exact.target, ['ကျောင်း', 'သား']); assert.equal(exact.tiles.length, 2);
+  for (const n of [2, 3, 4, 5, 6]) {
+    const deck = W.makeTiles(word, pool, 'burmese', n, undefined, 'syllables');
+    assert.equal(deck.tiles.filter(t => t.id.startsWith('extra-')).length, n);
+    assert.ok(deck.tiles.every(t => t.id.startsWith('answer-') || !deck.target.includes(t.text)));
+  }
+  // An always-0 random would leave the pieces in order; the reshuffle loop is bounded.
+  let calls = 0; const rng = () => (calls++ % 3) / 3;
+  for (let i = 0; i < 20; i++) {
+    const deck = W.makeTiles({ native: 'がっこう' }, [], 'hiragana', 0, rng, 'chars');
+    assert.notEqual(deck.tiles.map(t => t.text).join(''), 'がっこう');
+  }
+  const same = W.makeTiles({ native: 'まま' }, [], 'hiragana', 0, () => 0, 'chars');
+  assert.equal(same.tiles.length, 2);
+});
+
+test('mark each tile only accepts the next correct piece, and wrong taps cost the unaided score', () => {
+  const deck = { target: ['が', 'っ', 'こ', 'う'], tiles: [{ id: 'a', text: 'こ' }, { id: 'b', text: 'が' }, { id: 'c', text: 'う' }, { id: 'd', text: 'っ' }, { id: 'x', text: 'き' }] };
+  assert.equal(W.tileFits(deck.target, deck.tiles, [], 'a'), false);
+  assert.equal(W.tileFits(deck.target, deck.tiles, [], 'x'), false);
+  assert.equal(W.tileFits(deck.target, deck.tiles, [], 'b'), true);
+  assert.equal(W.tileFits(deck.target, deck.tiles, ['b'], 'd'), true);
+  assert.equal(W.tileFits(deck.target, deck.tiles, ['b', 'd', 'a', 'c'], 'x'), false);
+  const word = { native: 'がっこう' };
+  assert.deepEqual(W.assess(word, 'がっこう', 'hiragana', { mistakes: 2 }),
+    { matched: true, correct: false, hints: 0, revealed: false, assisted: true, mistakes: 2 });
+  assert.equal(W.assess(word, 'がっこう', 'hiragana', { mistakes: 0 }).correct, true);
+});
+
+// ---- Build the sentence ----------------------------------------------------
+test('sentences split on spaces or Intl.Segmenter words, with punctuation joined to a word', () => {
+  assert.deepEqual(W.sentencePieces('நான் பள்ளிக்குச் செல்கிறேன்.', 'tamil'), ['நான்', 'பள்ளிக்குச்', 'செல்கிறேன்.']);
+  assert.deepEqual(W.sentencePieces('मैं  स्कूल जाता हूँ ।', 'hindi'), ['मैं', 'स्कूल', 'जाता', 'हूँ।']);
+  assert.deepEqual(W.sentencePieces('ฉันชอบกินข้าว', 'thai'), ['ฉัน', 'ชอบ', 'กิน', 'ข้าว']);
+  const burmese = W.sentencePieces('ကျွန်တော် ကျောင်းသွားတယ်။', 'burmese');
+  assert.ok(burmese.length >= 3); assert.ok(burmese[burmese.length - 1].endsWith('။'));
+  assert.ok(burmese.every(piece => !/^[\p{P}\s]+$/u.test(piece)));
+  const japanese = W.sentencePieces('「こんにちは」と言った。', 'hiragana');
+  assert.equal(japanese[0][0], '「'); assert.ok(japanese.every(p => !/^[っゃゅょー]+$/u.test(p)));
+  assert.ok(japanese[japanese.length - 1].endsWith('。'));
+  assert.equal(W.joinSentence(japanese, 'hiragana'), '「こんにちは」と言った。');
+  assert.equal(W.joinSentence(['नमस्ते', 'दोस्त।'], 'hindi'), 'नमस्ते दोस्त।');
+  // One word still gives pieces to arrange.
+  assert.ok(W.sentencePieces('ကျောင်းသား', 'burmese').length >= 2);
+  assert.deepEqual(W.sentencePieces('   ', 'thai'), []);
+});
+
+test('sentence tiles reshuffle when in order and are checked by joined text', () => {
+  const sentence = { native: 'the cat saw the dog.' };
+  for (let i = 0; i < 20; i++) {
+    const deck = W.makeSentenceTiles(sentence, 'english');
+    assert.notEqual(deck.tiles.map(t => t.text).join(' '), sentence.native);
+    assert.equal(new Set(deck.tiles.map(t => t.id)).size, deck.tiles.length);
+  }
+  // Equal tiles in either order are the same sentence.
+  assert.equal(W.assessSentence(sentence, ['the', 'cat', 'saw', 'the', 'dog.'], 'english').correct, true);
+  assert.equal(W.assessSentence(sentence, ['the', 'dog.', 'saw', 'the', 'cat'], 'english').correct, false);
+  assert.equal(W.assessSentence({ native: 'ฉันชอบกินข้าว' }, ['ฉัน', 'ชอบ', 'กิน', 'ข้าว'], 'thai').answer, 'ฉันชอบกินข้าว');
+  assert.equal(W.assessSentence({ native: 'ฉัน ชอบกินข้าว' }, ['ฉัน', 'ชอบ', 'กิน', 'ข้าว'], 'thai').correct, true);
+  const hinted = W.assessSentence(sentence, ['the', 'cat', 'saw', 'the', 'dog.'], 'english', { hints: 1 });
+  assert.equal(hinted.correct, false); assert.equal(hinted.assisted, true);
+  assert.equal(W.assessSentence(sentence, [], 'english', { revealed: true }).correct, false);
+});
+
+test('test settings are validated, saved and read on this device only', () => {
+  const store = new Map(), storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  assert.deepEqual(W.readSettings(storage), W.DEFAULT_SETTINGS);
+  assert.equal(W.saveSettings({ mode: 'tiles', tileSet: 'exact', extra: 6, split: 'syllables', feedback: 'tile', count: 20, junk: 1 }, storage), true);
+  const saved = W.readSettings(storage);
+  assert.equal(saved.mode, 'tiles'); assert.equal(saved.extra, 6); assert.equal(saved.split, 'syllables');
+  assert.equal(saved.feedback, 'tile'); assert.equal(saved.tileSet, 'exact'); assert.equal(saved.junk, undefined);
+  assert.equal(W.cleanSettings({ extra: 9, mode: 'draw', count: 7 }).extra, 4);
+  store.set(W.SETTINGS_KEY, '{oops'); assert.deepEqual(W.readSettings(storage), W.DEFAULT_SETTINGS);
+  assert.equal(W.saveSettings({}, { setItem() { throw new Error('full'); } }), false);
+});

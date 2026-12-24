@@ -38,7 +38,7 @@ const Babel = require('@babel/standalone');
     await page.addScriptTag({ content: Babel.transform(fs.readFileSync(path.join(root, 'screens/WritingPractice.jsx'), 'utf8'), { presets: ['react'], filename: 'WritingPractice.jsx' }).code });
     await page.evaluate(() => ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(window.WritingPractice,
       { lang: { id: 'hiragana', name: 'Japanese', font: 'sans-serif' }, user: null, onExit() {} })));
-    await page.getByRole('heading', { name: 'Choose a test' }).waitFor();
+    await page.getByRole('heading', { name: 'How to test' }).waitFor();
     const records = () => page.evaluate(() => window.ScripturaWriting.readHistory(window.testOwner, 'hiragana').records);
 
     // A hint downgrades a correct spelling, and two submission events produce
@@ -46,7 +46,7 @@ const Babel = require('@babel/standalone');
     await page.getByRole('button', { name: 'Start writing test', exact: true }).click();
     await page.getByRole('button', { name: 'Hint', exact: true }).click();
     await page.locator('#writing-answer').fill('がっこう');
-    await page.getByRole('button', { name: 'Check answer', exact: true }).evaluate(button => { button.click(); button.click(); });
+    await page.getByRole('button', { name: 'Check', exact: true }).evaluate(button => { button.click(); button.click(); });
     if (process.env.WRITING_TEST_DEBUG) console.log(await page.locator('body').innerText());
     await page.getByRole('heading', { name: 'Solved with a hint' }).waitFor();
     let saved = await records();
@@ -61,18 +61,18 @@ const Babel = require('@babel/standalone');
 
     // Reveal counts as an attempt even with no input and remains incorrect.
     await page.getByRole('button', { name: 'Start writing test', exact: true }).click();
-    await page.getByRole('button', { name: 'Show answer', exact: true }).click();
-    await page.getByRole('heading', { name: 'Answer revealed' }).waitFor();
+    await page.getByRole('button', { name: 'Skip and show the answer', exact: true }).click();
+    await page.getByRole('heading', { name: 'Skipped' }).waitFor();
     saved = await records(); assert.equal(saved.length, 2); assert.equal(saved[1].revealed, true); assert.equal(saved[1].correct, false);
     await page.getByRole('button', { name: 'See results' }).click();
     await page.getByRole('button', { name: 'Back to setup', exact: true }).click();
 
     // Grapheme tiles retain Japanese voiced marks and can be arranged without
     // typing. The deck also exposes actual button names to keyboard users.
-    await page.getByRole('button', { name: /Build the word.*Arrange/ }).click();
+    await page.getByRole('button', { name: /^Tiles Build the word/ }).click();
     await page.getByRole('button', { name: 'Start building', exact: true }).click();
     for (const tile of ['が', 'っ', 'こ', 'う']) await page.getByRole('button', { name: 'Add tile ' + tile, exact: true }).click();
-    await page.getByRole('button', { name: 'Check answer', exact: true }).click();
+    await page.getByRole('button', { name: 'Check', exact: true }).click();
     await page.getByRole('heading', { name: 'Correct', exact: true }).waitFor();
     saved = await records(); assert.equal(saved.length, 3); assert.equal(saved[2].mode, 'tiles'); assert.equal(saved[2].correct, true);
     await page.getByRole('button', { name: 'See results' }).click();
@@ -80,8 +80,8 @@ const Babel = require('@babel/standalone');
 
     // The clock stays stopped until a key is entered. IME composition neither
     // submits an answer nor records an unfinished syllable as a mistake.
-    await page.getByRole('button', { name: /Timed typing.*Practise speed/ }).click();
-    await page.getByLabel('Time', { exact: true }).selectOption('30');
+    await page.getByRole('button', { name: /^Timed Type fast/ }).click();
+    await page.getByRole('button', { name: '30 seconds', exact: true }).click();
     await page.getByRole('button', { name: 'Start timed test', exact: true }).click();
     await page.clock.runFor(2000);
     assert.equal(await page.getByLabel('Seconds remaining').textContent(), '30s');
@@ -109,24 +109,24 @@ const Babel = require('@babel/standalone');
     // Changing only the KG account clears an in-memory/results screen and
     // selects a different history namespace, including during guest practice.
     await page.evaluate(() => { window.testOwner = 'kg:bob|scriptura:guest'; window.catalogListeners.forEach(fn => fn()); });
-    await page.getByRole('heading', { name: 'Choose a test' }).waitFor();
+    await page.getByRole('heading', { name: 'How to test' }).waitFor();
     assert.equal((await records()).length, 0);
     await page.getByRole('button', { name: 'View results', exact: true }).click();
     await page.getByRole('heading', { name: 'No results in this view' }).waitFor();
     assert.equal(await page.getByText('がっこう', { exact: true }).count(), 0);
     await page.getByRole('button', { name: 'Back to setup', exact: true }).click();
     await page.evaluate(() => { window.testOwner = 'kg:alice|scriptura:guest'; window.catalogListeners.forEach(fn => fn()); });
-    await page.getByRole('heading', { name: 'Choose a test' }).waitFor();
+    await page.getByRole('heading', { name: 'How to test' }).waitFor();
     assert.equal((await records()).length, 6);
 
     // Storage failure is visible and recoverable without rewriting prior work.
-    await page.getByRole('button', { name: /Type the word.*Use your script/ }).click();
+    await page.getByRole('button', { name: /^Type Spell the word/ }).click();
     await page.evaluate(() => { window.originalSetItem = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) {
       if (key.startsWith('scriptura.writing.')) throw new Error('Synthetic full storage'); return window.originalSetItem.call(this, key, value);
     }; });
     await page.getByRole('button', { name: 'Start writing test', exact: true }).click();
     await page.locator('#writing-answer').fill('がっこう');
-    await page.getByRole('button', { name: 'Check answer', exact: true }).click();
+    await page.getByRole('button', { name: 'Check', exact: true }).click();
     await page.getByText('1 result is not saved to this device.', { exact: true }).waitFor();
     assert.equal((await records()).length, 6);
     await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem; });
@@ -141,9 +141,9 @@ const Babel = require('@babel/standalone');
       window.catalogWords = [{id:'school-kanji',topicId:'school',topicLabel:'School',native:'学校',meaning:'school',readings:['がっこう']}];
       window.catalogListeners.forEach(fn => fn());
     });
-    await page.getByRole('heading', { name: 'Choose a test' }).waitFor();
-    await page.getByRole('button', { name: /Timed typing.*Practise speed/ }).click();
-    await page.getByLabel('Time', { exact: true }).selectOption('30');
+    await page.getByRole('heading', { name: 'How to test' }).waitFor();
+    await page.getByRole('button', { name: /^Timed Type fast/ }).click();
+    await page.getByRole('button', { name: '30 seconds', exact: true }).click();
     await page.getByRole('button', { name: 'Start timed test', exact: true }).click();
     await page.locator('#writing-answer').fill('がっこう');
     await page.getByText('1 typed · 0 skipped', { exact: true }).waitFor();
@@ -209,7 +209,7 @@ const Babel = require('@babel/standalone');
       ];
       window.catalogListeners.forEach(fn => fn());
     });
-    await page.getByRole('heading', { name: 'Choose a test' }).waitFor();
+    await page.getByRole('heading', { name: 'How to test' }).waitFor();
     await page.getByRole('button', { name: 'Start timed test', exact: true }).click();
     const firstTarget = await page.locator('.writing-prompt .writing-native').textContent();
     await page.locator('#writing-answer').fill(firstTarget);
