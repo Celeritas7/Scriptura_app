@@ -87,8 +87,14 @@ test('sheet save retains ink, separates attempt correctness from mastery, and re
   const page = await harness(t);
   await page.evaluate(() => mountSheet());
   const cell = page.locator('.sheet-cell').first();
-  assert.equal(await cell.getByRole('button', { name: 'Check', exact: true }).isDisabled(), true);
+  // a blank cell shows only the sound to write: no tools, no result chip
+  assert.equal(await cell.getByRole('button').count(), 0);
+  assert.equal(await cell.innerText(), 'a');
   await draw(page, '.sheet-cell canvas');
+  assert.equal(await cell.getByRole('button', { name: 'Check', exact: true }).isEnabled(), true);
+  assert.equal(await cell.getByRole('button', { name: 'Clear a handwriting and attempt', exact: true }).count(), 1);
+  assert.equal(await cell.getByRole('button', { name: 'a attempt: Not checked', exact: true }).count(), 1);
+  assert.equal(await page.locator('.sheet-cell').nth(1).getByRole('button').count(), 0);
   const inkBefore = await page.evaluate(() => localStorage.getItem('scriptura.ink.devanagari'));
   assert.ok(inkBefore);
   await cell.getByRole('button', { name: 'Check', exact: true }).click();
@@ -119,6 +125,30 @@ test('sheet save retains ink, separates attempt correctness from mastery, and re
   });
   assert.ok(Math.abs(geometry.width - geometry.height) <= 1);
   assert.ok(geometry.headerTop >= 0 && geometry.footerBottom <= geometry.viewport);
+});
+
+test('cell tools appear with the first stroke and go when cleared; per-cell ink encoding matches a full re-encode', async (t) => {
+  const page = await harness(t);
+  await page.evaluate(() => mountSheet());
+  const cells = page.locator('.sheet-cell');
+  await draw(page, '.sheet-cell:nth-child(1) canvas');
+  await draw(page, '.sheet-cell:nth-child(1) canvas');
+  await draw(page, '.sheet-cell:nth-child(2) canvas');
+  const stored = await page.evaluate(() => localStorage.getItem('scriptura.ink.devanagari'));
+  const parsed = JSON.parse(stored);
+  assert.deepEqual(Object.keys(parsed), ['0', '1']);
+  assert.equal(parsed[0].length, 2);
+  assert.equal(parsed[1].length, 1);
+  assert.equal(stored, JSON.stringify(parsed));
+  assert.equal(await cells.nth(0).getByRole('button', { name: 'Check', exact: true }).isEnabled(), true);
+  await cells.nth(0).getByRole('button', { name: 'Clear a handwriting and attempt', exact: true }).click();
+  assert.equal(await cells.nth(0).getByRole('button').count(), 0);
+  assert.equal(await cells.nth(1).getByRole('button', { name: 'Check', exact: true }).count(), 1);
+  assert.deepEqual(Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem('scriptura.ink.devanagari')))), ['1']);
+  // the ink survives a remount and its tools come back with it
+  await page.evaluate(() => mountSheet());
+  assert.equal(await cells.nth(0).getByRole('button').count(), 0);
+  assert.equal(await cells.nth(1).getByRole('button', { name: 'Check', exact: true }).isEnabled(), true);
 });
 
 test('blocked and partial sheet writes keep a retryable attempt, preserve earlier progress, and never sync an uncommitted result', async (t) => {
