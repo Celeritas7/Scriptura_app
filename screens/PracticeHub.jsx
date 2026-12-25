@@ -7,6 +7,8 @@ function PracticeHub({ lang, onGo }) {
     { screen: 'words', icon: 'map', title: 'KG word library', text: 'Browse the vocabulary available to your account and choose words to practise.', accent: 'indic' },
     { screen: 'flashcards', icon: 'cards', title: 'Free flashcards', text: 'Recall every character without changing its review schedule.', accent: 'review' },
   ];
+  // Kanji are taught alongside the Japanese kana scripts.
+  if (['hiragana', 'katakana'].includes(lang.id) && window.ScripturaKanjiParts) modes.push({ screen: 'kanji', icon: 'build', title: 'Build the kanji', text: 'Learn kanji from their bushu (parts), then build them in writing order.', accent: 'cjk' });
   if (lang.vowels && lang.vowels.length) modes.push({ screen: 'build', icon: 'build', title: 'Word builder', text: 'Explore how consonants and vowel signs combine.', accent: 'practice' });
   return (
     <section aria-labelledby="practice-title" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>

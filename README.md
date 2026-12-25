@@ -17,6 +17,12 @@ Word data is read live from KG Chart's existing Supabase project. Sign in to KG 
 
 New word- and sentence-test results are **saved on this device only**. They are separated by KG account, Scriptura account (or guest), and language. They do not modify KG Chart's results or Scriptura's character review schedule. Use **Download results** if browser storage is unavailable; the screen also offers retry. See [KG writing integration](docs/KG_WRITING.md) for the source behavior, data model, and validation limits.
 
+## Kanji from parts
+
+With Hiragana or Katakana selected, **Practice → Build the kanji** teaches kanji from their bushu (parts). Each kanji is shown first with its parts in colour, its meaning, readings and a memory hook. Then you build it from tiles in writing order: 休 = 亻 + 木. Kanji that don't split into whole parts (母, 生) are built from stroke groups instead. Wrong tiles and hints keep a kanji in **Missed last time**. Results stay on this device, separate for each learner.
+
+The parts and stroke shapes are generated from [KanjiVG](https://kanjivg.tagaini.net/) (© Ulrich Apel, CC BY-SA 3.0). To add kanji, run `node tools/kanji-parts.cjs 学校` (it fetches KanjiVG; use `--dir` for a local copy), then add meanings and hooks to `data/kanji-study.js`. Don't edit `data/kanji-parts.js` by hand. It is a KanjiVG derivative under CC BY-SA 3.0.
+
 ## Verification
 
 The static app has no build step. Development dependencies are only for local checks:
