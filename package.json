@@ -5,9 +5,9 @@
   "description": "Scriptura script learning and KG Chart word practice",
   "scripts": {
     "test": "npm run test:unit && npm run test:ui",
-    "test:unit": "node --test tests/writing.test.cjs tests/vocabulary.test.cjs tests/store.test.cjs tests/kanji-parts.test.cjs",
+    "test:unit": "node --test tests/writing.test.cjs tests/vocabulary.test.cjs tests/store.test.cjs tests/kanji-parts.test.cjs tests/kanji-build.test.cjs",
     "check": "node tools/check-syntax.cjs",
-    "test:ui": "node --test tests/practice-ui.test.cjs && node tests/writing-ui.cjs && node tests/writing-build-ui.cjs && node tests/ui-smoke.cjs"
+    "test:ui": "node --test tests/practice-ui.test.cjs && node tests/writing-ui.cjs && node tests/writing-build-ui.cjs && node tests/kanji-build-ui.cjs && node tests/ui-smoke.cjs"
   },
   "devDependencies": {
     "@babel/standalone": "7.29.0",

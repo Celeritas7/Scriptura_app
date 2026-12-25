@@ -35,6 +35,9 @@
 <script src="lib/kg-hints.js"></script>
 <script src="lib/vocabulary.js"></script>
 <script src="lib/writing.js"></script>
+<script src="data/kanji-parts.js"></script>
+<script src="data/kanji-study.js"></script>
+<script src="lib/kanji-build.js"></script>
 <script src="lib/scriptura-adapter.js"></script>
 <script src="https://celeritas7.github.io/Akatsuki/js/akatsuki-broadcast.js"></script>
 <style>
@@ -191,6 +194,7 @@
 <script type="text/babel" src="screens/PracticeHub.jsx"></script>
 <script type="text/babel" src="screens/VocabularyBrowser.jsx"></script>
 <script type="text/babel" src="screens/WritingPractice.jsx"></script>
+<script type="text/babel" src="screens/KanjiBuilder.jsx"></script>
 <script type="text/babel" src="components/LessonPath.jsx"></script>
 <script type="text/babel" src="screens/LessonView.jsx"></script>
 <script type="text/babel" src="screens/ReviewSession.jsx"></script>
@@ -422,9 +426,9 @@
       { id: 'review', label: 'Review', icon: 'review' },
       { id: 'progress', label: 'Progress', icon: 'chart' },
     ];
-    const navActive = { home: 'home', path: 'path', lesson: 'path', review: 'review', practice: 'practice', flashcards: 'practice', sheet: 'practice', writing: 'practice', words: 'practice', progress: 'progress', build: 'practice' }[route.screen];
+    const navActive = { home: 'home', path: 'path', lesson: 'path', review: 'review', practice: 'practice', flashcards: 'practice', sheet: 'practice', writing: 'practice', kanji: 'practice', words: 'practice', progress: 'progress', build: 'practice' }[route.screen];
     // Lesson and Review own the whole viewport — their own ✕ + progress row is enough chrome.
-    const immersive = ['lesson', 'review', 'flashcards', 'writing', 'login'].includes(route.screen);
+    const immersive = ['lesson', 'review', 'flashcards', 'writing', 'kanji', 'login'].includes(route.screen);
 
     const navPill = (item) => (
       <button key={item.id} type="button" onClick={() => go({ screen: item.id })} aria-current={navActive === item.id ? 'page' : undefined}
@@ -454,6 +458,7 @@
                 queue={flashDeck} onExit={() => go({ screen: 'practice' })} onComplete={() => go({ screen: 'practice' })} />;
     else if (route.screen === 'practice') body = <window.PracticeHub lang={lang} onGo={go} />;
     else if (route.screen === 'writing') body = <window.WritingPractice key={`writing:${langId}:${storageScope}`} lang={lang} user={user} initialWords={route.words || []} onGo={go} onExit={() => go({ screen: 'practice' })} />;
+    else if (route.screen === 'kanji') body = <window.KanjiBuilder key={`kanji:${storageScope}`} user={user} onExit={() => go({ screen: 'practice' })} />;
     else if (route.screen === 'words') body = <window.VocabularyBrowser key={`words:${langId}:${storageScope}`} lang={lang} user={user} onGo={go} onSignIn={() => go({ screen: 'login' })} />;
     else if (route.screen === 'build') body = <window.WordBuilder key={langId} lang={lang} />;
     else if (route.screen === 'sheet') body = <window.PracticeSheet lang={lang} theme={D.themes[langId]} onSaved={() => setSrsRev((r) => r + 1)} />;
